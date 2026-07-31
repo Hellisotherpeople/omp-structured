@@ -1,0 +1,43 @@
+{
+  "name": "omp-structured",
+  "version": "1.0.0",
+  "description": "Constrained decoding and enforced tool-call ordering for oh-my-pi: GBNF/regex/JSON-Schema output constraints plus user- or model-authored tool flows.",
+  "homepage": "https://github.com/Hellisotherpeople/omp-structured",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hellisotherpeople/omp-structured.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Hellisotherpeople/omp-structured/issues"
+  },
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "test": "bun test"
+  },
+  "keywords": [
+    "oh-my-pi",
+    "omp",
+    "pi",
+    "llama.cpp",
+    "llamacpp",
+    "gbnf",
+    "grammar",
+    "constrained-decoding",
+    "structured-output",
+    "json-schema",
+    "tool-use",
+    "agent",
+    "extension",
+    "tui",
+    "llm"
+  ],
+  "omp": {
+    "extensions": ["./index.ts"]
+  },
+  "devDependencies": {
+    "@oh-my-pi/pi-coding-agent": "17.0.7",
+    "@types/bun": "^1.3.14",
+    "typescript": "^7.0.2"
+  }
+}
