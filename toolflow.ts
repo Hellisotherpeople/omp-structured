@@ -524,6 +524,21 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/**
+ * Clean up the free-text rationale.
+ *
+ * A forced tool call pushes some local models past the end of their arguments
+ * and they spill chat-template markup into the last string field — observed on
+ * a Qwen3 fine-tune, whose reason came back with `</think>` and a second
+ * half-written `<tool_call>` glued on. The rationale is display-only, so cut it
+ * at the first line break or angle bracket rather than showing the wreckage.
+ */
+export function sanitizeReason(text: string, maxLength = 200): string {
+	const firstLine = text.split(/[\r\n]/, 1)[0] ?? "";
+	const beforeMarkup = firstLine.split("<", 1)[0] ?? "";
+	return beforeMarkup.replace(/\s+/g, " ").trim().slice(0, maxLength);
+}
+
 function parseArguments(value: unknown): unknown {
 	if (typeof value !== "string") return value;
 	try {
@@ -613,7 +628,7 @@ export function parseToolPlan(
 			flow,
 			reason:
 				includeRationale && typeof value.reason === "string"
-					? value.reason.trim().slice(0, 300)
+					? sanitizeReason(value.reason)
 					: "",
 		},
 	};

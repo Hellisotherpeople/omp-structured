@@ -17,6 +17,7 @@ import {
 	parseToolPlan,
 	preparePlannerRequest,
 	removePlannerTool,
+	sanitizeReason,
 	type ToolFlow,
 } from "./toolflow";
 
@@ -360,6 +361,25 @@ describe("model-authored plans", () => {
 		});
 		expect(parsed.ok).toBe(true);
 		if (parsed.ok) expect(parsed.plan.reason).toBe("");
+	});
+
+	test("cuts chat-template markup out of the rationale", () => {
+		const parsed = parseToolPlan(
+			{
+				steps: [{ tools: ["read"] }],
+				reason:
+					'Read first, then edit\n</function>\n</tool_call>\n<tool_call><function=declare_tool_plan>',
+			},
+			TOOLS,
+		);
+		expect(parsed.ok).toBe(true);
+		if (parsed.ok) expect(parsed.plan.reason).toBe("Read first, then edit");
+	});
+
+	test("sanitizeReason collapses whitespace and caps length", () => {
+		expect(sanitizeReason("  a   b  ")).toBe("a b");
+		expect(sanitizeReason("x".repeat(300)).length).toBe(200);
+		expect(sanitizeReason("<think>leak")).toBe("");
 	});
 
 	test("the prompt lists the tools and forbids doing the task", () => {
