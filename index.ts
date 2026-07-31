@@ -696,7 +696,15 @@ export default function (pi: ExtensionAPI): void {
 	function installRequestRewriter(): void {
 		const marker = "__ompStructuredFetchPatched";
 		const patched = globalThis as typeof globalThis & Record<string, unknown>;
-		if (patched[marker]) return;
+		if (patched[marker]) {
+			// Two copies loaded — usually installed as a plugin *and* passed with
+			// `-e`. The first copy keeps the wrapper, so this one's state would be
+			// silently ignored; say so rather than behaving unpredictably.
+			pi.logger.warn(
+				"omp-structured is loaded twice; only the first copy rewrites requests",
+			);
+			return;
+		}
 		const original = globalThis.fetch;
 		patched[marker] = true;
 		const wrapper = async (

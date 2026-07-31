@@ -170,6 +170,10 @@ async function runScenario(options: {
 				cwd: dir,
 				env: {
 					...process.env,
+					// A fresh HOME keeps ~/.omp/plugins out of the run. Without it the
+					// developer's own installed copy of this extension loads alongside
+					// the `-e` copy and the two fight over the same global state.
+					HOME: dir,
 					PI_CODING_AGENT_DIR: agentDir,
 					OMP_STRUCTURED_E2E_OUT: observerLog,
 					...options.env,
