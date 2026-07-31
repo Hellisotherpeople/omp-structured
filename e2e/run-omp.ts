@@ -432,7 +432,48 @@ console.log("\n[6] the model plans its own order and is held to it");
 	);
 }
 
-console.log("\n[7] with no configuration nothing is stamped");
+console.log("\n[7] a schema violation is repaired once, then let go");
+{
+	// The mock ignores the grammar, so this is what a provider that silently
+	// drops `response_format` looks like from omp's side.
+	const { provider } = await runScenario({
+		name: "repair",
+		script: [
+			{ content: '{"pass": "definitely"}' },
+			{ content: '{"pass": "still wrong"}' },
+			{ content: '{"pass": "and again"}' },
+		],
+		env: { OMP_CONSTRAIN: "verdict" },
+		prompt: "Review this diff.",
+	});
+	const repairs = provider
+		.flatMap((request) => request.messages ?? [])
+		.map((message) =>
+			typeof message.content === "string"
+				? message.content
+				: JSON.stringify(message.content),
+		)
+		.filter((text) => text.includes("did not satisfy the active output schema"));
+	check("exactly one repair was requested", repairs.length === 1, repairs.length);
+	check(
+		"the repair names the offending field",
+		/pass: expected boolean/.test(repairs[0] ?? ""),
+		(repairs[0] ?? "").slice(0, 300),
+	);
+	check(
+		"the repair turn is still constrained",
+		(provider[1]?.response_format as { type?: string } | undefined)?.type ===
+			"json_schema",
+		provider[1]?.response_format,
+	);
+	check(
+		"it gives up instead of looping",
+		provider.length === 2,
+		provider.length,
+	);
+}
+
+console.log("\n[8] with no configuration nothing is stamped");
 {
 	const { provider } = await runScenario({
 		name: "inert",

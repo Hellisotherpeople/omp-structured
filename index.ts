@@ -197,6 +197,8 @@ let activeModelIsLocal = false;
 /** Consumed by `scope: "once"` after a single request. */
 let constraintArmed = false;
 let repairsUsed = 0;
+/** True between scheduling a repair turn and that turn starting. */
+let repairPending = false;
 let lastConstraintError: string | undefined;
 
 // ---------------------------------------------------------------------------
@@ -611,7 +613,10 @@ export default function (pi: ExtensionAPI): void {
 	});
 
 	pi.on("before_agent_start", async (_event, ctx) => {
-		repairsUsed = 0;
+		// A turn this extension scheduled to repair a bad answer must not reset
+		// the attempt counter, or the two would bounce off each other forever.
+		if (repairPending) repairPending = false;
+		else repairsUsed = 0;
 		blockedCount = 0;
 		lastConstraintError = undefined;
 		constraintArmed = constraintActive();
@@ -804,19 +809,23 @@ export default function (pi: ExtensionAPI): void {
 		await setPlannerToolActive(false);
 		await restoreTools();
 
-		if (profile.constraint.scope === "once") {
-			profile.constraint.enabled = false;
-			profile.constraint.spec = { kind: "off" };
-			save();
-		}
-		constraintArmed = false;
-
 		if (activeFlow && flowActive() && !isFlowSatisfied(activeFlow, flowState))
 			pi.logger.debug("the run ended with the tool flow unfinished", {
 				expected: describeExpectation(activeFlow, flowState),
 			});
 
-		maybeRequestRepair(event.messages, ctx);
+		// A repair turn needs the constraint to still be armed, so decide about
+		// it before retiring a one-shot constraint.
+		if (maybeRequestRepair(event.messages, ctx)) {
+			constraintArmed = true;
+		} else {
+			constraintArmed = false;
+			if (profile.constraint.scope === "once") {
+				profile.constraint.enabled = false;
+				profile.constraint.spec = { kind: "off" };
+				save();
+			}
+		}
 		refreshStatus(ctx);
 	});
 
@@ -824,16 +833,24 @@ export default function (pi: ExtensionAPI): void {
 		await restoreTools();
 	});
 
-	/** Locally re-validate a JSON-schema answer and ask for one repair. */
-	function maybeRequestRepair(messages: unknown[], ctx: ExtensionContext): void {
+	/**
+	 * Locally re-validate a JSON-schema answer and ask for a repair.
+	 *
+	 * Returns true when a repair turn was scheduled.
+	 */
+	function maybeRequestRepair(
+		messages: unknown[],
+		ctx: ExtensionContext,
+	): boolean {
 		const constraint = profile.constraint;
-		if (!constraint.validate || constraint.spec.kind !== "json_schema") return;
-		if (repairsUsed >= constraint.maxRepairs) return;
+		if (!constraint.validate || constraint.spec.kind !== "json_schema")
+			return false;
+		if (repairsUsed >= constraint.maxRepairs) return false;
 
 		const text = lastAssistantText(messages);
-		if (!text) return;
+		if (!text) return false;
 		const result = validateResponse(text, constraint.spec.schema);
-		if (result.ok) return;
+		if (result.ok) return false;
 
 		repairsUsed += 1;
 		lastConstraintError = result.errors[0];
@@ -845,6 +862,9 @@ export default function (pi: ExtensionAPI): void {
 			`Output failed schema validation (${result.errors[0]}); asking for a repair.`,
 			"warning",
 		);
+		// The continuation this schedules may re-enter `before_agent_start`, which
+		// would otherwise reset the attempt counter and repair forever.
+		repairPending = true;
 		pi.sendMessage(
 			{
 				customType: "structured-repair",
@@ -853,6 +873,7 @@ export default function (pi: ExtensionAPI): void {
 			},
 			{ triggerTurn: true, deliverAs: "nextTurn" },
 		);
+		return true;
 	}
 
 	function lastAssistantText(messages: unknown[]): string | undefined {
