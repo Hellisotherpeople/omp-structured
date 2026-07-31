@@ -34,6 +34,8 @@ A constraint that forces prose or JSON also forbids the token sequence that star
 
 `scope` decides how long it stays armed: `once` (default, the next request only), `turn`, or `session`.
 
+A constrained request also has thinking turned off. A grammar describes the final answer, so it forbids the `<think>` prefix a reasoning model opens with; llama.cpp still expects that channel and files the whole constrained output under `reasoning_content`, leaving `content` empty. The answer disappears from the harness entirely — on b9610, `root ::= "yes" | "no"` returns `content: "yes"` with thinking off and `content: ""` with it on.
+
 ### Local re-validation and repair
 
 Grammar enforcement is a server-side promise. When the constraint is a JSON Schema, the extension also parses the answer and checks it against the schema itself — the same subset llama.cpp compiles, plus the keywords it declines to enforce. On a mismatch it sends one repair turn naming each violation and embedding the schema. `/constrain validate off` disables it.
@@ -134,7 +136,15 @@ omp -p --toolflow "(read|grep)+ -> edit+ -> bash+" --toolflow-hard "Fix the fail
 OMP_CONSTRAIN=json-object OMP_TOOLFLOW='read+ -> !write' omp -p "Summarize the config"
 ```
 
-`--constrain` / `OMP_CONSTRAIN` take a preset name, `re:<regex>`, `choice:a|b`, `@schema.json` or `gbnf:<text>`. `--toolflow` / `OMP_TOOLFLOW` take a preset name or DSL text. `--toolflow-hard` / `OMP_TOOLFLOW_HARD` turn on hard enforcement. None of them touch the stored profile.
+| Flag | Environment | Value |
+| --- | --- | --- |
+| `--constrain` | `OMP_CONSTRAIN` | a preset name, `re:<regex>`, `choice:a\|b`, `@schema.json`, or `gbnf:<text>` |
+| `--toolflow` | `OMP_TOOLFLOW` | a preset name or DSL text |
+| `--toolflow-hard` | `OMP_TOOLFLOW_HARD` | turn on hard enforcement |
+| — | `OMP_TOOLFLOW_MODE` | `order` or `exclusive` |
+| — | `OMP_TOOLFLOW_COMPLETE` | `free` or `strict` |
+
+None of them touch the stored profile.
 
 ## Constraint presets
 
