@@ -547,6 +547,30 @@ export function shouldConstrainRequest(
 }
 
 /**
+ * Turn off thinking for one request.
+ *
+ * A grammar describes the final answer, so it forbids the `<think>` prefix a
+ * reasoning model would open with. llama.cpp's chat parser still expects that
+ * channel and files the whole constrained output under `reasoning_content`,
+ * leaving `content` empty — the answer silently disappears from the harness.
+ * Verified against llama.cpp b9610: the same `root ::= "yes" | "no"` request
+ * returns `content: "yes"` with thinking off and `content: ""` with it on.
+ */
+export function disableThinking(
+	target: Record<string, unknown>,
+): Record<string, unknown> {
+	const templateArgs =
+		typeof target.chat_template_kwargs === "object" &&
+		target.chat_template_kwargs !== null &&
+		!Array.isArray(target.chat_template_kwargs)
+			? (target.chat_template_kwargs as Record<string, unknown>)
+			: {};
+	target.chat_template_kwargs = { ...templateArgs, enable_thinking: false };
+	if ("enable_thinking" in target) target.enable_thinking = false;
+	return target;
+}
+
+/**
  * Stamp a constraint according to the target mode, turning the request into an
  * answer turn first when the mode calls for it.
  *
@@ -564,7 +588,9 @@ export function constrainRequest(
 	}
 	if (targetMode === "answer" && !requestIsToolFree(target))
 		target.tool_choice = "none";
-	return applyConstraint(target, spec);
+	const applied = applyConstraint(target, spec);
+	if (applied.ok) disableThinking(target);
+	return applied;
 }
 
 /** One-line human description of a spec. */

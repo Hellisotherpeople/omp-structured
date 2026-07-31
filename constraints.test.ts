@@ -293,6 +293,32 @@ describe("request targeting", () => {
 		expect(body.tool_choice).toBeUndefined();
 	});
 
+	test("a constrained request has thinking turned off", () => {
+		const body: Record<string, unknown> = {
+			chat_template_kwargs: { keep: 1 },
+			enable_thinking: true,
+		};
+		constrainRequest(body, { kind: "json" }, "answer");
+		expect(body.chat_template_kwargs).toEqual({ keep: 1, enable_thinking: false });
+		expect(body.enable_thinking).toBe(false);
+	});
+
+	test("a skipped request keeps its thinking settings", () => {
+		const body: Record<string, unknown> = {
+			tools: [{ type: "function" }],
+			enable_thinking: true,
+		};
+		constrainRequest(body, { kind: "json" }, "tool_free");
+		expect(body.enable_thinking).toBe(true);
+		expect(body.chat_template_kwargs).toBeUndefined();
+	});
+
+	test("a constraint that fails to compile leaves thinking alone", () => {
+		const body: Record<string, unknown> = { enable_thinking: true };
+		constrainRequest(body, { kind: "regex", pattern: "(?=x)" }, "answer");
+		expect(body.enable_thinking).toBe(true);
+	});
+
 	test("always mode constrains without touching tool_choice", () => {
 		const body: Record<string, unknown> = {
 			tools: [{ type: "function" }],
