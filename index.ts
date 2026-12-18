@@ -207,14 +207,11 @@ let lastConstraintError: string | undefined;
 
 function looksLikeLlama(ctx: ExtensionContext): boolean {
 	const provider = (ctx.model?.provider ?? "").toLowerCase();
-	const id = (ctx.model?.id ?? "").toLowerCase();
 	return (
 		provider.includes("llama") ||
 		provider.includes("local") ||
 		provider.includes("lm-studio") ||
-		provider.includes("vllm") ||
-		id.includes("qwen") ||
-		id.includes("neo")
+		provider.includes("vllm")
 	);
 }
 
